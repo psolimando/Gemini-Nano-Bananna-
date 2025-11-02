@@ -293,7 +293,7 @@ const App: React.FC = () => {
           
           setSaveMessage('Outfit Saved!');
       } catch (err) {
-          // FIX: Explicitly handle 'unknown' type from catch block to address the reported error.
+          // FIX: Pass the error object directly to the handler, which is typed to accept 'unknown'.
           setError(getFriendlyErrorMessage(err, 'Failed to save outfit'));
           setSaveMessage(null);
       } finally {

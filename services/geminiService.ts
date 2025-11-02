@@ -108,7 +108,15 @@ export const generateVirtualTryOnImage = async (modelImageUrl: string, garmentIm
 
 export const generatePoseVariation = async (tryOnImageUrl: string, poseInstruction: string): Promise<string> => {
     const tryOnImagePart = dataUrlToPart(tryOnImageUrl);
-    const prompt = `You are an expert fashion photographer AI. Take this image and regenerate it from a different perspective. The person, clothing, and background style must remain identical. The new perspective should be: "${poseInstruction}". Return ONLY the final image.`;
+    const prompt = `You are an expert fashion photographer AI. Your task is to change the pose of the person in the provided image. The new pose should be dynamic, natural, and accurately reflect the instruction: "${poseInstruction}".
+
+**Crucial Rules:**
+1.  **Change the Pose:** The person's body position must change to match the instruction. This is not just a camera angle change.
+2.  **Maintain Identity:** The person's face, features, and body type must remain identical to the original image.
+3.  **Keep the Outfit:** The clothing and accessories must remain exactly the same, fitting naturally on the new pose with realistic drapes, folds, and lighting.
+4.  **Preserve Background Style:** The background must be the same clean, neutral studio backdrop as the original.
+5.  **Photorealism:** The final image must be photorealistic and high-quality.
+6.  **Output:** Return ONLY the final, edited image. Do not include any text.`;
     const response = await ai.models.generateContent({
         model,
         contents: { parts: [tryOnImagePart, { text: prompt }] },

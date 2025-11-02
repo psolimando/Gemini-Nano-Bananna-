@@ -21,39 +21,24 @@ const CATEGORIES: { id: ItemCategory | 'all'; name: string }[] = [
     { id: 'bag', name: 'Bags' },
 ];
 
-// Helper to convert image URL to a File object using a canvas to bypass potential CORS issues.
-const urlToFile = (url: string, filename: string): Promise<File> => {
-    return new Promise((resolve, reject) => {
-        const image = new Image();
-        image.setAttribute('crossOrigin', 'anonymous');
-
-        image.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                return reject(new Error('Could not get canvas context.'));
-            }
-            ctx.drawImage(image, 0, 0);
-
-            canvas.toBlob((blob) => {
-                if (!blob) {
-                    return reject(new Error('Canvas toBlob failed.'));
-                }
-                const mimeType = blob.type || 'image/png';
-                const file = new File([blob], filename, { type: mimeType });
-                resolve(file);
-            }, 'image/png');
-        };
-
-        image.onerror = (error) => {
-            reject(new Error(`Could not load image from URL for canvas conversion. Error: ${error}`));
-        };
-
-        image.src = url;
-    });
+// Helper to convert an image URL to a File object.
+const urlToFile = async (url: string, filename: string): Promise<File> => {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`Network response was not ok: ${response.status} ${response.statusText}`);
+        }
+        const blob = await response.blob();
+        if (blob.size === 0) {
+            throw new Error('Fetched blob is empty. The URL might be incorrect or the resource is unavailable.');
+        }
+        const mimeType = blob.type || 'image/png';
+        return new File([blob], filename, { type: mimeType });
+    } catch (error) {
+        // Re-throw a more informative error for easier debugging.
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to convert URL to File for "${filename}". URL: ${url}. Reason: ${errorMessage}`);
+    }
 };
 
 const WardrobePanel: React.FC<WardrobePanelProps> = ({ onGarmentSelect, activeGarmentIds, isLoading, wardrobe }) => {
@@ -64,14 +49,12 @@ const WardrobePanel: React.FC<WardrobePanelProps> = ({ onGarmentSelect, activeGa
         if (isLoading || activeGarmentIds.includes(item.id)) return;
         setError(null);
         try {
-            // If the item was from an upload, its URL is a blob URL. We need to fetch it to create a file.
-            // If it was a default item, it's a regular URL. This handles both.
             const file = await urlToFile(item.url, item.name);
             onGarmentSelect(file, item);
         } catch (err) {
-            const detailedError = `Failed to load wardrobe item. This is often a CORS issue. Check the developer console for details.`;
-            setError(detailedError);
-            console.error(`[CORS Check] Failed to load and convert wardrobe item from URL: ${item.url}. The browser's console should have a specific CORS error message if that's the issue.`, err);
+            const message = err instanceof Error ? err.message : 'An unknown error occurred while loading the item.';
+            setError(message);
+            console.error(err);
         }
     };
 
